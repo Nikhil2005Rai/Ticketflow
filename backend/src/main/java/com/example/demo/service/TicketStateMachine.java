@@ -1,0 +1,51 @@
+package com.example.demo.service;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+public final class TicketStateMachine {
+
+    public static final Set<String> ACTIVE = Set.of("ASSIGNED","ACCEPTED","IN_PROGRESS","ON_HOLD");
+    private static final List<String> AGENT = List.of("accept","decline","start","resolve","hold","resume");
+    private static final List<String> MANAGER = List.of("assign","reassign","unassign","close","reopen");
+
+    private TicketStateMachine(){}
+
+    public static Optional<String> transition(String status,String action){
+        String next = switch(action){
+            case "assign" -> status.equals("OPEN") ? "ASSIGNED" : null;
+            case "reassign" -> ACTIVE.contains(status) ? "ASSIGNED" : null;
+            case "unassign" -> ACTIVE.contains(status) ? "OPEN" : null;
+            case "accept" -> status.equals("ASSIGNED") ? "ACCEPTED" : null;
+            case "decline" -> status.equals("ASSIGNED") ? "OPEN" : null;
+            case "start" -> status.equals("ACCEPTED") ? "IN_PROGRESS" : null;
+            case "hold" -> status.equals("IN_PROGRESS") ? "ON_HOLD" : null;
+            case "resume" -> status.equals("ON_HOLD") ? "IN_PROGRESS" : null;
+            case "resolve" -> status.equals("IN_PROGRESS") ? "RESOLVED" : null;
+            case "close" -> status.equals("RESOLVED") ? "CLOSED" : null;
+            case "reopen" -> status.equals("RESOLVED") || status.equals("CLOSED") ? "OPEN" : null;
+            default -> null;
+        };
+        return Optional.ofNullable(next);
+    }
+
+    public static boolean requiresOtherRole(boolean manager,String action){
+        return manager ? AGENT.contains(action) : MANAGER.contains(action);
+    }
+
+    public static List<String> allowedActions(String status,boolean manager){
+        if(!manager && status.equals("OPEN")) return List.of();
+        List<String> allowed = new ArrayList<>();
+        if(!status.equals("CLOSED")){
+            if(manager) allowed.add("edit");
+            allowed.add("comment");
+        }
+        for(String action : manager ? MANAGER : AGENT){
+            if(transition(status,action).isPresent()) allowed.add(action);
+        }
+        if(manager) allowed.add("delete");
+        return allowed;
+    }
+}
